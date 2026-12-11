@@ -1,0 +1,15 @@
+{
+  "name": "expense-bot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    // database_id: chạy `npx wrangler d1 create expense-db` rồi dán id vào đây.
+    { "binding": "DB", "database_name": "expense-db", "database_id": "REPLACE_WITH_D1_ID", "migrations_dir": "migrations" }
+  ],
+  "ai": { "binding": "AI" },
+  "vars": {
+    // Để trống lần đầu: nhắn bot bất kỳ, bot trả về ID của bạn. Điền vào rồi deploy lại.
+    "OWNER_TELEGRAM_ID": ""
+  }
+  // Secrets (không ghi ở đây): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, DASHBOARD_KEY
+}
