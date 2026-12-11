@@ -1,5 +1,5 @@
 // Worker: POST /tg (Telegram webhook), GET /d?key=… (dashboard). Other routes: 404.
-import { CATEGORIES, GROUPS, groupOf, isCategory, labelOf, typeOf } from './categories';
+import { CATEGORIES, GROUPS, groupOf, isCategory, labelOf, reportLabel, typeOf } from './categories';
 import * as db from './db';
 import { renderDashboard } from './dashboard';
 import { classify, decide } from './jev';
@@ -84,7 +84,9 @@ async function handle(update: any, env: Env, origin: string) {
   }
   if (!items.length) return send(token, chat, `I can't find an amount.\n\n${HELP}`);
 
-  const verdicts = (await classify(env.JEV_API_KEY, text, items)) ?? items.map(() => null);
+  // Time of day helps Jev pick the meal. Only for today's entries.
+  const hhmm = new Date((msg.date * 1000) + 7 * 3600_000).toISOString().slice(11, 16);
+  const verdicts = (await classify(env.JEV_API_KEY, text, items, date === today ? hhmm : null)) ?? items.map(() => null);
   const lines: string[] = [];
   const kb: Keyboard = [];
   let pending = 0;
@@ -204,7 +206,7 @@ async function onCommand(cmd: string, chat: number, userId: number, env: Env, or
       const groups = await db.byGroup(env.DB, userId, from, to);
       const lines = groups.map((g) => {
         const pct = t.expense ? Math.round((g.total / t.expense) * 100) : 0;
-        return `• ${GROUPS[g.grp] ?? g.grp}: ${vnd(g.total)} (${pct}%)`;
+        return `• ${esc(reportLabel(g.grp))}: ${vnd(g.total)} (${pct}%)`;
       });
       return send(
         token, chat,

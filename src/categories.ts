@@ -3,8 +3,9 @@
 export const CATEGORIES: Record<string, { label: string; criteria: string }> = {
   'food.breakfast': { label: 'Breakfast', criteria: 'Breakfast or morning meal (ăn sáng, phở, bánh mì, xôi)' },
   'food.lunch': { label: 'Lunch', criteria: 'Lunch or midday meal (ăn trưa, cơm trưa)' },
-  'food.dinner': { label: 'Dinner', criteria: 'Dinner or evening meal (ăn tối, nhậu, lẩu)' },
-  'food.coffee': { label: 'Coffee & drinks', criteria: 'Coffee, tea, milk tea, drinks (cafe, trà sữa, nước)' },
+  'food.dinner': { label: 'Dinner', criteria: 'Dinner or evening meal, not a drinking party (ăn tối, cơm tối)' },
+  'food.party': { label: 'Party & drinks', criteria: 'Drinking or eating out with friends, beer, alcohol, parties (nhậu, bia, rượu, tiệc, liên hoan, sinh nhật)' },
+  'food.coffee': { label: 'Coffee & drinks', criteria: 'Coffee, tea, milk tea, soft drinks, no alcohol (cafe, trà sữa, nước ngọt)' },
   'food.snack': { label: 'Snacks', criteria: 'Snacks, desserts, street snacks (ăn vặt, bánh, kem)' },
   'food.groceries': { label: 'Groceries', criteria: 'Groceries and food shopping (đi chợ, siêu thị, rau, thịt)' },
   'transport.fuel': { label: 'Fuel', criteria: 'Fuel for vehicle (xăng, đổ xăng)' },
@@ -48,5 +49,8 @@ export const GROUPS: Record<string, string> = {
 export const isCategory = (k: unknown): k is string => typeof k === 'string' && k in CATEGORIES;
 export const groupOf = (k: string) => k.split('.')[0];
 export const typeOf = (k: string | null) => (k && groupOf(k) === 'income' ? 'income' : 'expense');
+/** Report line name: Food is split by meal, other groups stay whole. */
+export const reportLabel = (k: string) => GROUPS[k] ?? CATEGORIES[k]?.label ?? k;
+
 export const labelOf = (k: string | null) =>
   k && isCategory(k) ? `${GROUPS[groupOf(k)]} · ${CATEGORIES[k].label}` : 'No category';

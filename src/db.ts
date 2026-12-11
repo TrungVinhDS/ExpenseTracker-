@@ -84,7 +84,9 @@ export async function totals(db: D1Database, userId: number, from: string, to: s
 export async function byGroup(db: D1Database, userId: number, from: string, to: string) {
   const r = await db
     .prepare(
-      `SELECT COALESCE(substr(category, 1, instr(category, '.') - 1), 'other') AS grp, SUM(amount) AS total
+      `SELECT CASE WHEN category LIKE 'food.%' THEN category
+              ELSE COALESCE(substr(category, 1, instr(category, '.') - 1), 'other') END AS grp,
+              SUM(amount) AS total
        FROM transactions
        WHERE user_id = ? AND status = 'confirmed' AND type = 'expense' AND occurred_on BETWEEN ? AND ?
        GROUP BY grp ORDER BY total DESC`,

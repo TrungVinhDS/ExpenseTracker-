@@ -1,5 +1,5 @@
 // One-page dashboard, HTML made on the server. No JS, no libraries.
-import { GROUPS, labelOf } from './categories';
+import { labelOf, reportLabel } from './categories';
 import * as db from './db';
 import { esc, vnd } from './telegram';
 
@@ -53,7 +53,7 @@ export async function renderDashboard(d1: D1Database, userId: number | null, tod
     ? groups
         .map((g) => {
           const pct = t.expense ? (g.total / t.expense) * 100 : 0;
-          return `<div><div class="row"><b>${GROUPS[g.grp] ?? esc(g.grp)}</b><b class="num">${vnd(g.total)}</b></div>
+          return `<div><div class="row"><b>${esc(reportLabel(g.grp))}</b><b class="num">${vnd(g.total)}</b></div>
 <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="muted">${pct.toFixed(1)}%</div></div>`;
         })
         .join('')
@@ -104,7 +104,7 @@ export async function renderDashboard(d1: D1Database, userId: number | null, tod
 <div class="card kpi"><span class="muted">Per day</span><b class="num">${vnd(perDay)}</b></div>
 </section>
 <div class="cols">
-<section class="card"><h2>By group</h2><div style="display:grid;gap:12px">${groupHtml}</div></section>
+<section class="card"><h2>Where it went</h2><div style="display:grid;gap:12px">${groupHtml}</div></section>
 <section class="card"><h2>Waiting <span class="pill">${pending.length}</span></h2><p class="muted" style="margin:-6px 0 8px">Confirm them in Telegram. They are not in reports yet.</p>${pendingHtml}</section>
 </div>
 <section class="card" style="margin-top:12px"><h2>Last 12 months</h2><div class="months">${bars}</div>

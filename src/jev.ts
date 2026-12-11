@@ -9,6 +9,9 @@ export type Decision = 'auto' | 'confirm' | 'pick';
 export const HIGH = 0.85;
 export const LOW = 0.6;
 
+const MEAL_HINT =
+  ' If it is a meal and the meal is not named, use local_time: before 10:30 is breakfast, 10:30 to 15:00 is lunch, after 17:00 is dinner.';
+
 const CRITERIA = Object.fromEntries(Object.entries(CATEGORIES).map(([k, v]) => [k, v.criteria]));
 
 /** Ngưỡng confidence → hành động. Danh mục lạ = chọn tay. */
@@ -20,16 +23,17 @@ export function decide(v: Verdict | null): Decision {
 }
 
 /** One call per message. Error or over 8 s → null (every item is picked by hand). */
-export async function classify(apiKey: string, message: string, items: Item[]): Promise<(Verdict | null)[] | null> {
+export async function classify(apiKey: string, message: string, items: Item[], localTime: string | null): Promise<(Verdict | null)[] | null> {
   const questions = Object.fromEntries(
     items.map((_, i) => [
       `item_${i}`,
-      { type: 'choice', instructions: `Pick the spending or income category for item_${i}.`, criteria: CRITERIA },
+      { type: 'choice', instructions: `Pick the spending or income category for item_${i}.${MEAL_HINT}`, criteria: CRITERIA },
     ]),
   );
   const state = {
     message,
     locale: 'vi-VN',
+    ...(localTime ? { local_time: localTime } : {}),
     items: items.map((it, i) => ({ id: `item_${i}`, description: it.description, amount_vnd: it.amount })),
   };
   try {
