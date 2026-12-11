@@ -1,4 +1,4 @@
-// Dashboard 1 trang, HTML render trên server. Không JS, không thư viện.
+// One-page dashboard, HTML made on the server. No JS, no libraries.
 import { GROUPS, labelOf } from './categories';
 import * as db from './db';
 import { esc, vnd } from './telegram';
@@ -23,7 +23,7 @@ h1{font-size:20px;margin:4px 0 16px}h2{font-size:15px;margin:0 0 12px}
 @media(min-width:760px){.wrap{padding:28px 32px}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.cols{grid-template-columns:3fr 2fr}}`;
 
 function monthLabel(ym: string) {
-  return `T${Number(ym.slice(5))}`;
+  return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(ym.slice(5)) - 1];
 }
 
 function last12(ym: string): string[] {
@@ -54,10 +54,10 @@ export async function renderDashboard(d1: D1Database, userId: number | null, tod
         .map((g) => {
           const pct = t.expense ? (g.total / t.expense) * 100 : 0;
           return `<div><div class="row"><b>${GROUPS[g.grp] ?? esc(g.grp)}</b><b class="num">${vnd(g.total)}</b></div>
-<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="muted">${pct.toFixed(1).replace('.', ',')}%</div></div>`;
+<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="muted">${pct.toFixed(1)}%</div></div>`;
         })
         .join('')
-    : '<p class="muted">Chưa có chi tiêu tháng này.</p>';
+    : '<p class="muted">No spending this month yet.</p>';
 
   const totalsByMonth = new Map(monthRows.map((r) => [r.ym, r.total]));
   const max = Math.max(1, ...months.map((m) => totalsByMonth.get(m) ?? 0));
@@ -73,43 +73,43 @@ export async function renderDashboard(d1: D1Database, userId: number | null, tod
     ? pending
         .map(
           (r) => `<div class="tx"><div class="row"><b>${esc(r.description)}</b><b class="num">${vnd(r.amount)}</b></div>
-<div class="muted">${r.category ? `Đoán: ${labelOf(r.category)}` : '<span class="warn">Chưa có danh mục</span>'}${
+<div class="muted">${r.category ? `Guess: ${labelOf(r.category)}` : '<span class="warn">No category</span>'}${
             r.confidence != null ? ` — ${Math.round(r.confidence * 100)}%` : ''
           }</div></div>`,
         )
         .join('')
-    : '<p class="muted">Không có giao dịch chờ.</p>';
+    : '<p class="muted">Nothing waiting.</p>';
 
   const recentHtml = rows.length
     ? rows
         .filter((r) => r.status === 'confirmed')
         .map((r) => {
           const fixed = r.predicted && r.final_category && r.predicted !== r.final_category;
-          const ai = fixed ? '<span class="pill">Đã sửa</span>' : r.confidence != null ? `AI ${Math.round(r.confidence * 100)}%` : '';
+          const ai = fixed ? '<span class="pill">Changed</span>' : r.confidence != null ? `AI ${Math.round(r.confidence * 100)}%` : '';
           const sign = r.type === 'income' ? '+' : '';
           return `<div class="tx"><div class="row"><b>${esc(r.description)}</b><b class="num ${r.type === 'income' ? 'pos' : ''}">${sign}${vnd(r.amount)}</b></div>
 <div class="row muted"><span>${r.occurred_on.slice(8)}/${r.occurred_on.slice(5, 7)} · ${labelOf(r.category)}</span><span>${ai}</span></div></div>`;
         })
         .join('')
-    : '<p class="muted">Chưa có giao dịch. Nhắn cho bot để bắt đầu.</p>';
+    : '<p class="muted">No entries yet. Message the bot to start.</p>';
 
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Chi tiêu tháng ${Number(ym.slice(5))}/${ym.slice(0, 4)}</title><style>${CSS}</style></head>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Spending ${ym.slice(5)}/${ym.slice(0, 4)}</title><style>${CSS}</style></head>
 <body><div class="wrap">
-<h1>Chi tiêu tháng ${Number(ym.slice(5))}/${ym.slice(0, 4)}</h1>
-<section class="grid" aria-label="Tổng quan">
-<div class="card kpi"><span class="muted">Đã chi</span><b class="num">${vnd(t.expense)}</b></div>
-<div class="card kpi"><span class="muted">Thu nhập</span><b class="num">${vnd(t.income)}</b></div>
-<div class="card kpi"><span class="muted">Tiết kiệm</span><b class="num pos">${saving == null ? '—' : String(saving).replace('.', ',') + '%'}</b></div>
-<div class="card kpi"><span class="muted">TB mỗi ngày</span><b class="num">${vnd(perDay)}</b></div>
+<h1>Spending ${ym.slice(5)}/${ym.slice(0, 4)}</h1>
+<section class="grid" aria-label="Summary">
+<div class="card kpi"><span class="muted">Spent</span><b class="num">${vnd(t.expense)}</b></div>
+<div class="card kpi"><span class="muted">Income</span><b class="num">${vnd(t.income)}</b></div>
+<div class="card kpi"><span class="muted">Saved</span><b class="num pos">${saving == null ? '—' : String(saving) + '%'}</b></div>
+<div class="card kpi"><span class="muted">Per day</span><b class="num">${vnd(perDay)}</b></div>
 </section>
 <div class="cols">
-<section class="card"><h2>Chi theo nhóm</h2><div style="display:grid;gap:12px">${groupHtml}</div></section>
-<section class="card"><h2>Chờ xác nhận <span class="pill">${pending.length}</span></h2><p class="muted" style="margin:-6px 0 8px">Xác nhận trong Telegram. Chưa tính vào báo cáo.</p>${pendingHtml}</section>
+<section class="card"><h2>By group</h2><div style="display:grid;gap:12px">${groupHtml}</div></section>
+<section class="card"><h2>Waiting <span class="pill">${pending.length}</span></h2><p class="muted" style="margin:-6px 0 8px">Confirm them in Telegram. They are not in reports yet.</p>${pendingHtml}</section>
 </div>
-<section class="card" style="margin-top:12px"><h2>Chi tiêu 12 tháng</h2><div class="months">${bars}</div>
+<section class="card" style="margin-top:12px"><h2>Last 12 months</h2><div class="months">${bars}</div>
 <div class="mlabels">${months.map((m) => `<span>${monthLabel(m)}</span>`).join('')}</div></section>
-<section class="card" style="margin-top:12px"><h2>Giao dịch gần đây</h2>${recentHtml}</section>
-<p class="muted" style="text-align:center;margin-top:16px">Cập nhật mỗi lần tải trang.</p>
+<section class="card" style="margin-top:12px"><h2>Recent</h2>${recentHtml}</section>
+<p class="muted" style="text-align:center;margin-top:16px">Updates each time you open the page.</p>
 </div></body></html>`;
 }

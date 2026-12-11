@@ -1,4 +1,4 @@
-// Gọi Telegram Bot API.
+// Telegram Bot API calls.
 export type Button = { text: string; callback_data?: string; url?: string };
 export type Keyboard = Button[][];
 
@@ -33,4 +33,4 @@ export const answer = (token: string, callbackId: string, text?: string) =>
   tg(token, 'answerCallbackQuery', { callback_query_id: callbackId, ...(text ? { text } : {}) });
 
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-export const vnd = (n: number) => new Intl.NumberFormat('vi-VN').format(n) + 'đ';
+export const vnd = (n: number) => new Intl.NumberFormat('en-US').format(n) + ' VND';

@@ -60,3 +60,16 @@ describe('decide — ngưỡng confidence', () => {
   it('danh mục lạ → pick', () => expect(decide(v('food.pizza', 0.99))).toBe('pick'));
   it('Jev lỗi → pick', () => expect(decide(null)).toBe('pick'));
 });
+
+describe('English input', () => {
+  it('yesterday', () => {
+    const r = p('Yesterday shirt 500k');
+    expect(r.date).toBe('2026-12-10');
+    expect(r.items).toEqual([{ description: 'shirt', amount: 500000 }]);
+  });
+  it('"and" splits items', () =>
+    expect(p('coffee 30k and lunch 55k').items).toEqual([
+      { description: 'coffee', amount: 30000 },
+      { description: 'lunch', amount: 55000 },
+    ]));
+});

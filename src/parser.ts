@@ -21,7 +21,9 @@ export function todayVN(now = Date.now()): string {
 
 /** Tìm từ chỉ ngày, trả về ngày và phần text đã bỏ từ đó. */
 export function parseDate(text: string, today: string): { date: string; rest: string } {
-  const rel: [RegExp, number][] = [[/hôm\s+nay/iu, 0], [/hôm\s+qua/iu, -1], [/hôm\s+kia/iu, -2]];
+  const rel: [RegExp, number][] = [
+    [/hôm\s+nay|\btoday\b/iu, 0], [/hôm\s+qua|\byesterday\b/iu, -1], [/hôm\s+kia/iu, -2],
+  ];
   for (const [re, n] of rel) {
     if (re.test(text)) return { date: addDays(today, n), rest: text.replace(re, ' ') };
   }
@@ -87,7 +89,7 @@ function clean(s: string): string {
 export function parseMessage(text: string, today: string): Parsed {
   const { date, rest } = parseDate(text, today);
   // Dấu phẩy giữa 2 chữ số ("1,5tr", "45,000") là một phần của số, không tách.
-  const segments = rest.split(/[;\n]|(?<!\d),|,(?!\d)|\s+và\s+|\s+\+\s+/iu);
+  const segments = rest.split(/[;\n]|(?<!\d),|,(?!\d)|\s+(?:và|and)\s+|\s+\+\s+/iu);
   const items: Item[] = [];
   const ambiguous: string[] = [];
   let carry = '';
@@ -109,7 +111,7 @@ export function parseMessage(text: string, today: string): Parsed {
       if (h.amount === null) {
         ambiguous.push(h.raw);
       } else if (h.amount > 0 && h.amount <= MAX_AMOUNT) {
-        items.push({ description: clean(desc) || 'Không mô tả', amount: h.amount });
+        items.push({ description: clean(desc) || 'No description', amount: h.amount });
       } else {
         ambiguous.push(h.raw);
       }

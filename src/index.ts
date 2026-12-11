@@ -1,4 +1,4 @@
-// Worker: POST /tg (Telegram webhook), GET /d?key=… (dashboard). Route khác: 404.
+// Worker: POST /tg (Telegram webhook), GET /d?key=… (dashboard). Other routes: 404.
 import { CATEGORIES, GROUPS, groupOf, isCategory, labelOf, typeOf } from './categories';
 import * as db from './db';
 import { renderDashboard } from './dashboard';
@@ -25,7 +25,7 @@ export default {
       }
       const update: any = await req.json();
       if (!(await db.markUpdate(env.DB, update.update_id))) return new Response('dup');
-      // Trả 200 ngay, xử lý sau: Telegram gửi lại update nếu chờ lâu.
+      // Reply 200 now, work later: Telegram resends slow updates.
       ctx.waitUntil(handle(update, env, url.origin).catch((e) => console.error('handle failed', e)));
       return new Response('ok');
     }
@@ -44,25 +44,25 @@ export default {
   },
 };
 
-const HELP = `Nhập chi tiêu bằng tiếng Việt, ví dụ:
+const HELP = `Send what you spent, in Vietnamese or English. Examples:
 • <code>Ăn phở 45k, cafe 30k</code>
-• <code>Hôm qua mua áo 500k</code>
-• <code>Được trả lương 15 triệu</code>
+• <code>Yesterday shirt 500k</code>
+• <code>Salary 15tr</code>
 
-Lệnh:
-/today — chi tiêu hôm nay
-/month — báo cáo tháng này
-/undo — xóa giao dịch mới nhất
-/dashboard — link xem dashboard`;
+Commands:
+/today — today's spending
+/month — this month's report
+/undo — delete the last entry
+/dashboard — open the dashboard`;
 
 async function handle(update: any, env: Env, origin: string) {
   const from = update.message?.from ?? update.callback_query?.from;
   if (!from) return;
   const token = env.TELEGRAM_BOT_TOKEN;
 
-  // Chưa đặt chủ bot: chỉ báo ID để cấu hình. Đã đặt: người khác bị bỏ qua.
+  // No owner set: only tell the sender their ID. Owner set: ignore everyone else.
   if (!env.OWNER_TELEGRAM_ID) {
-    if (update.message) await send(token, update.message.chat.id, `ID của bạn: <code>${from.id}</code>\nĐặt OWNER_TELEGRAM_ID = ID này trong wrangler.jsonc, rồi deploy lại.`);
+    if (update.message) await send(token, update.message.chat.id, `Your ID: <code>${from.id}</code>\nPut this ID in OWNER_TELEGRAM_ID in wrangler.jsonc, then deploy again.`);
     return;
   }
   if (String(from.id) !== env.OWNER_TELEGRAM_ID) return;
@@ -80,9 +80,9 @@ async function handle(update: any, env: Env, origin: string) {
   const today = todayVN();
   const { date, items, ambiguous } = parseMessage(text, today);
   if (ambiguous.length) {
-    return send(token, chat, `Số tiền chưa rõ: <b>${esc(ambiguous.join(', '))}</b>\nViết rõ đơn vị, ví dụ 30k hoặc 30.000đ, rồi gửi lại.`);
+    return send(token, chat, `Not sure about this amount: <b>${esc(ambiguous.join(', '))}</b>\nAdd a unit, like 30k or 30.000, and send again.`);
   }
-  if (!items.length) return send(token, chat, `Tôi không thấy số tiền.\n\n${HELP}`);
+  if (!items.length) return send(token, chat, `I can't find an amount.\n\n${HELP}`);
 
   const verdicts = (await classify(env.AI, text, items)) ?? items.map(() => null);
   const lines: string[] = [];
@@ -103,22 +103,22 @@ async function handle(update: any, env: Env, origin: string) {
     const short = it.description.slice(0, 18);
     if (d === 'auto') {
       lines.push(`✓ ${head}\n    ${labelOf(category)}`);
-      kb.push([{ text: `Sửa: ${short}`, callback_data: `ed:${id}` }]);
+      kb.push([{ text: `Edit: ${short}`, callback_data: `ed:${id}` }]);
     } else if (d === 'confirm') {
       pending++;
-      lines.push(`? ${head}\n    Đoán: ${labelOf(category)} (${Math.round(v!.confidence * 100)}%)`);
-      kb.push([{ text: `Đúng: ${short}`, callback_data: `ok:${id}` }, { text: 'Đổi', callback_data: `ed:${id}` }]);
+      lines.push(`? ${head}\n    Guess: ${labelOf(category)} (${Math.round(v!.confidence * 100)}%)`);
+      kb.push([{ text: `Yes: ${short}`, callback_data: `ok:${id}` }, { text: 'Change', callback_data: `ed:${id}` }]);
     } else {
       pending++;
-      lines.push(`! ${head}\n    Chưa có danh mục`);
-      kb.push([{ text: `Chọn danh mục: ${short}`, callback_data: `ed:${id}` }]);
+      lines.push(`! ${head}\n    No category`);
+      kb.push([{ text: `Pick category: ${short}`, callback_data: `ed:${id}` }]);
     }
   }
 
   const total = items.reduce((s, it) => s + it.amount, 0);
-  const dateNote = date === today ? '' : ` (ngày ${date.slice(8)}/${date.slice(5, 7)})`;
-  let out = `Đã nhận ${items.length} giao dịch${dateNote}:\n\n${lines.join('\n')}\n\nTổng: <b>${vnd(total)}</b>`;
-  if (pending) out += `\n${pending} giao dịch chờ xác nhận, chưa tính vào báo cáo.`;
+  const dateNote = date === today ? '' : ` (date ${date.slice(8)}/${date.slice(5, 7)})`;
+  let out = `Got ${items.length} ${items.length === 1 ? 'entry' : 'entries'}${dateNote}:\n\n${lines.join('\n')}\n\nTotal: <b>${vnd(total)}</b>`;
+  if (pending) out += `\n${pending} waiting for you. They are not in reports yet.`;
   await send(token, chat, out, kb);
 }
 
@@ -137,7 +137,7 @@ function subKeyboard(id: number, group: string): Keyboard {
   for (let i = 0; i < keys.length; i += 2) {
     rows.push(keys.slice(i, i + 2).map((k) => ({ text: CATEGORIES[k].label, callback_data: `c:${id}:${k}` })));
   }
-  rows.push([{ text: '‹ Quay lại', callback_data: `b:${id}` }]);
+  rows.push([{ text: '‹ Back', callback_data: `b:${id}` }]);
   return rows;
 }
 
@@ -148,33 +148,33 @@ async function onCallback(cq: any, userId: number, env: Env) {
   const chat = cq.message?.chat.id;
   const mid = cq.message?.message_id;
   const tx = await db.getTx(env.DB, userId, id);
-  if (!tx) return answer(token, cq.id, 'Không tìm thấy giao dịch');
+  if (!tx) return answer(token, cq.id, 'Entry not found');
   const title = `<b>${esc(tx.description)}</b> — ${vnd(tx.amount)}`;
 
   switch (action) {
     case 'ok':
-      if (!tx.category) return answer(token, cq.id, 'Chưa có danh mục');
+      if (!tx.category) return answer(token, cq.id, 'No category yet');
       await db.confirmTx(env.DB, id, tx.category, typeOf(tx.category));
-      return answer(token, cq.id, `Đã lưu: ${labelOf(tx.category)}`);
+      return answer(token, cq.id, `Saved: ${labelOf(tx.category)}`);
     case 'ed':
       await answer(token, cq.id);
-      return send(token, chat, `Chọn nhóm cho ${title}`, groupKeyboard(id));
+      return send(token, chat, `Pick a group for ${title}`, groupKeyboard(id));
     case 'b':
       await answer(token, cq.id);
-      return edit(token, chat, mid, `Chọn nhóm cho ${title}`, groupKeyboard(id));
+      return edit(token, chat, mid, `Pick a group for ${title}`, groupKeyboard(id));
     case 'g':
       if (!(arg in GROUPS)) return answer(token, cq.id);
       await answer(token, cq.id);
-      return edit(token, chat, mid, `Chọn danh mục cho ${title}`, subKeyboard(id, arg));
+      return edit(token, chat, mid, `Pick a category for ${title}`, subKeyboard(id, arg));
     case 'c':
-      if (!isCategory(arg)) return answer(token, cq.id, 'Danh mục không hợp lệ');
+      if (!isCategory(arg)) return answer(token, cq.id, 'Unknown category');
       await db.confirmTx(env.DB, id, arg, typeOf(arg));
-      await answer(token, cq.id, 'Đã lưu');
+      await answer(token, cq.id, 'Saved');
       return edit(token, chat, mid, `✓ ${title}\n    ${labelOf(arg)}`);
     case 'x':
       await db.deleteTx(env.DB, userId, id);
-      await answer(token, cq.id, 'Đã xóa');
-      return edit(token, chat, mid, `Đã xóa: ${title}`);
+      await answer(token, cq.id, 'Deleted');
+      return edit(token, chat, mid, `Deleted: ${title}`);
     default:
       return answer(token, cq.id);
   }
@@ -192,10 +192,10 @@ async function onCommand(cmd: string, chat: number, userId: number, env: Env, or
 
     case '/today': {
       const rows = await db.txOn(env.DB, userId, today);
-      if (!rows.length) return send(token, chat, 'Hôm nay chưa có giao dịch.');
+      if (!rows.length) return send(token, chat, 'Nothing yet today.');
       const spent = rows.filter((r) => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
       const lines = rows.map((r) => `• ${esc(r.description)} — ${r.type === 'income' ? '+' : ''}${vnd(r.amount)}`);
-      return send(token, chat, `<b>Hôm nay</b>\n${lines.join('\n')}\n\nĐã chi: <b>${vnd(spent)}</b>`);
+      return send(token, chat, `<b>Today</b>\n${lines.join('\n')}\n\nSpent: <b>${vnd(spent)}</b>`);
     }
 
     case '/month': {
@@ -208,22 +208,22 @@ async function onCommand(cmd: string, chat: number, userId: number, env: Env, or
       });
       return send(
         token, chat,
-        `<b>Tháng ${ym.slice(5)}/${ym.slice(0, 4)}</b>\nThu: ${vnd(t.income)}\nChi: ${vnd(t.expense)}\nCòn lại: <b>${vnd(t.income - t.expense)}</b>` +
+        `<b>${ym.slice(5)}/${ym.slice(0, 4)}</b>\nIn: ${vnd(t.income)}\nOut: ${vnd(t.expense)}\nLeft: <b>${vnd(t.income - t.expense)}</b>` +
           (lines.length ? `\n\n${lines.join('\n')}` : ''),
       );
     }
 
     case '/undo': {
       const tx = await db.lastTx(env.DB, userId);
-      if (!tx) return send(token, chat, 'Chưa có giao dịch nào.');
-      return send(token, chat, `Xóa giao dịch mới nhất?\n<b>${esc(tx.description)}</b> — ${vnd(tx.amount)}`, [
-        [{ text: 'Xóa', callback_data: `x:${tx.id}` }],
+      if (!tx) return send(token, chat, 'No entries yet.');
+      return send(token, chat, `Delete the last entry?\n<b>${esc(tx.description)}</b> — ${vnd(tx.amount)}`, [
+        [{ text: 'Delete', callback_data: `x:${tx.id}` }],
       ]);
     }
 
     case '/dashboard':
-      if (!env.DASHBOARD_KEY) return send(token, chat, 'Chưa đặt DASHBOARD_KEY.');
-      return send(token, chat, 'Dashboard (đừng chia sẻ link này):', [[{ text: 'Mở dashboard', url: `${origin}/d?key=${env.DASHBOARD_KEY}` }]]);
+      if (!env.DASHBOARD_KEY) return send(token, chat, 'DASHBOARD_KEY is not set.');
+      return send(token, chat, 'Your dashboard. Do not share this link.', [[{ text: 'Open dashboard', url: `${origin}/d?key=${env.DASHBOARD_KEY}` }]]);
 
     default:
       return send(token, chat, HELP);
