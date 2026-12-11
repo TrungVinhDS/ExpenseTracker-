@@ -152,6 +152,11 @@ export async function incomeBySource(db: D1Database, userId: number, from: strin
   return r.results;
 }
 
+export async function pendingCount(db: D1Database, userId: number): Promise<number> {
+  const r = await db.prepare("SELECT COUNT(*) AS n FROM transactions WHERE user_id = ? AND status = 'pending'").bind(userId).first<{ n: number }>();
+  return r?.n ?? 0;
+}
+
 export async function ownerUserId(db: D1Database, telegramId: number): Promise<number | null> {
   const r = await db.prepare('SELECT id FROM users WHERE telegram_id = ?').bind(telegramId).first<{ id: number }>();
   return r?.id ?? null;

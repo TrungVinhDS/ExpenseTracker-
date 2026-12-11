@@ -45,6 +45,12 @@ curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 
 Lấy ID Telegram: nhắn bot bất kỳ câu nào, bot trả về ID. Chạy `npx wrangler secret put OWNER_TELEGRAM_ID` và nhập ID đó. Từ đây bot chỉ trả lời bạn.
 
+## CI/CD
+
+Push lên `main`: GitHub Actions chạy typecheck và test, rồi apply migration D1 và deploy (`.github/workflows/deploy.yml`). Pull request: chỉ chạy test. Không dùng Docker: Worker chạy trên runtime của Cloudflare.
+
+Repo cần 2 secret: `CLOUDFLARE_ACCOUNT_ID` và `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers" + quyền Account › D1 › Edit).
+
 ## Test
 
 ```sh

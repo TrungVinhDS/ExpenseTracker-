@@ -42,7 +42,29 @@ export default {
 
     return new Response('not found', { status: 404 });
   },
+
+  // Cron (wrangler.jsonc "triggers"): daily reminder to log spending.
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(remind(env).catch((e) => console.error('remind failed', e)));
+  },
 };
+
+async function remind(env: Env) {
+  if (!env.OWNER_TELEGRAM_ID) return;
+  const chat = Number(env.OWNER_TELEGRAM_ID); // private chat id = user id
+  const userId = await db.ensureUser(env.DB, chat);
+  const rows = await db.txOn(env.DB, userId, todayVN());
+  const pending = await db.pendingCount(env.DB, userId);
+  let text: string;
+  if (!rows.length) {
+    text = 'Did you spend anything today? Send it here, like:\n<code>phở 45k, cafe 30k</code>';
+  } else {
+    const spent = rows.filter((r) => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+    text = `Today: ${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}, spent <b>${vnd(spent)}</b>.\nAnything else? Send it here.`;
+  }
+  if (pending) text += `\n\n${pending} ${pending === 1 ? 'entry is' : 'entries are'} waiting for a category. Tap the buttons above to finish.`;
+  await send(env.TELEGRAM_BOT_TOKEN, chat, text);
+}
 
 const HELP = `Send what you spent, in Vietnamese or English. Examples:
 • <code>Ăn phở 45k, cafe 30k</code>

@@ -159,9 +159,13 @@ Báo cáo theo nhóm (`/month`, dashboard): nhóm Food tách theo từng danh m�
 
 Dashboard gồm: Balance now, 4 số (Spent, Income tách theo nguồn, Saved, Per day), Where it went, Waiting, Last 12 months, Recent. HTML render trên server, không JS. Thiết kế: [canvas](https://claude.ai/artifact/4pgQPnkCzQLPzcceEgq1zq).
 
-## 8. Vận hành
+## 8. Nhắc nhập
 
-- Deploy: xem `README.md`.
+Cron `0 14 * * *` (21:00 giờ VN) chạy `scheduled` mỗi ngày. Hôm nay chưa có giao dịch: nhắc nhập. Đã có: gửi số giao dịch và tổng chi hôm nay. Có giao dịch chờ: nhắc chọn danh mục. Đổi giờ: sửa `triggers.crons` trong `wrangler.jsonc` (giờ UTC = giờ VN − 7), rồi deploy.
+
+## 9. Vận hành
+
+- Deploy: push lên `main` là GitHub Actions tự test, migrate D1 và deploy. Deploy tay: xem `README.md`.
 - Test: `npm test`. Live test Jev: `JEV_API_KEY=… npx vitest run test/jev.live.test.ts`.
 - Backup: `npx wrangler d1 export expense-db --remote --output backup.sql`.
 - Một số nhà mạng VN chặn `*.workers.dev`. Bot không bị ảnh hưởng. Dashboard có thể cần WARP hoặc domain riêng.
