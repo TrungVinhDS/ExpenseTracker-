@@ -43,7 +43,7 @@ curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \
   -d 'allowed_updates=["message","callback_query"]'
 ```
 
-Lấy ID Telegram: nhắn bot bất kỳ câu nào, bot trả về ID. Điền vào `OWNER_TELEGRAM_ID` trong `wrangler.jsonc`, rồi `npx wrangler deploy` lại. Từ đây bot chỉ trả lời bạn.
+Lấy ID Telegram: nhắn bot bất kỳ câu nào, bot trả về ID. Chạy `npx wrangler secret put OWNER_TELEGRAM_ID` và nhập ID đó. Từ đây bot chỉ trả lời bạn.
 
 ## Test
 
