@@ -8,7 +8,7 @@ import { answer, edit, esc, send, vnd, type Keyboard } from './telegram';
 
 export interface Env {
   DB: D1Database;
-  AI: Ai;
+  JEV_API_KEY: string;
   TELEGRAM_BOT_TOKEN: string;
   TELEGRAM_WEBHOOK_SECRET: string;
   DASHBOARD_KEY: string;
@@ -84,7 +84,7 @@ async function handle(update: any, env: Env, origin: string) {
   }
   if (!items.length) return send(token, chat, `I can't find an amount.\n\n${HELP}`);
 
-  const verdicts = (await classify(env.AI, text, items)) ?? items.map(() => null);
+  const verdicts = (await classify(env.JEV_API_KEY, text, items)) ?? items.map(() => null);
   const lines: string[] = [];
   const kb: Keyboard = [];
   let pending = 0;

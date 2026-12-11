@@ -1,4 +1,5 @@
-// Gọi Jev (typesafe/jev) qua binding Workers AI. Chỉ phân loại, không tách giao dịch.
+// Calls Jev directly on the TypeSafe API (Cloudflare's route needs prepaid credits).
+// Only classifies; the parser splits entries.
 import { CATEGORIES, isCategory } from './categories';
 import type { Item } from './parser';
 
@@ -18,8 +19,8 @@ export function decide(v: Verdict | null): Decision {
   return 'pick';
 }
 
-/** 1 lần gọi cho cả tin nhắn. Lỗi hoặc quá 5 giây → null (mọi item chọn tay). */
-export async function classify(ai: Ai, message: string, items: Item[]): Promise<(Verdict | null)[] | null> {
+/** One call per message. Error or over 8 s → null (every item is picked by hand). */
+export async function classify(apiKey: string, message: string, items: Item[]): Promise<(Verdict | null)[] | null> {
   const questions = Object.fromEntries(
     items.map((_, i) => [
       `item_${i}`,
@@ -32,9 +33,15 @@ export async function classify(ai: Ai, message: string, items: Item[]): Promise<
     items: items.map((it, i) => ({ id: `item_${i}`, description: it.description, amount_vnd: it.amount })),
   };
   try {
-    const call = (ai as any).run('typesafe/jev', { state, questions });
-    const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('jev timeout')), 5000));
-    const res: any = await Promise.race([call, timeout]);
+    const r = await fetch('https://api.typesafe.ai/v1/systemone', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+      // Pinned version: an alias could move and shift the confidence thresholds.
+      body: JSON.stringify({ model: 'jev-1.14.0', state, questions }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) throw new Error(`jev ${r.status}: ${await r.text()}`);
+    const res: any = await r.json();
     return items.map((_, i) => {
       const a = res?.answers?.[`item_${i}`];
       if (!a) return null;
@@ -42,7 +49,7 @@ export async function classify(ai: Ai, message: string, items: Item[]): Promise<
         choice: typeof a.choice === 'string' ? a.choice : null,
         confidence: Number(a.confidence) || 0,
         probabilities: a.probabilities ?? {},
-        model: String(res.model ?? 'typesafe/jev'),
+        model: String(res.model ?? 'jev-1.14.0'),
       };
     });
   } catch (e) {

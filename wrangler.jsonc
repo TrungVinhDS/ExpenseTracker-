@@ -5,8 +5,7 @@
   "d1_databases": [
     // database_id: from `npx wrangler d1 create expense-db`.
     { "binding": "DB", "database_name": "expense-db", "database_id": "f9b4f224-8755-46db-a088-c0c10d07deeb", "migrations_dir": "migrations" }
-  ],
-  "ai": { "binding": "AI" }
-  // Secrets (not in this file): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, DASHBOARD_KEY, OWNER_TELEGRAM_ID.
+  ]
+  // Secrets (not in this file): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, DASHBOARD_KEY, OWNER_TELEGRAM_ID, JEV_API_KEY.
   // First run without OWNER_TELEGRAM_ID: message the bot, it replies with your ID.
 }
