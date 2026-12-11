@@ -120,6 +120,38 @@ export async function recent(db: D1Database, userId: number, limit = 20) {
   return r.results;
 }
 
+export async function setOpening(db: D1Database, userId: number, amount: number) {
+  await db.prepare('UPDATE users SET opening_balance = ? WHERE id = ?').bind(amount, userId).run();
+}
+
+/** All-time balance: opening + income - expense. Pending entries do not count. */
+export async function balance(db: D1Database, userId: number) {
+  const r = await db
+    .prepare(
+      `SELECT u.opening_balance AS opening,
+              COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount END), 0) AS income,
+              COALESCE(SUM(CASE WHEN t.type = 'expense' THEN t.amount END), 0) AS expense
+       FROM users u LEFT JOIN transactions t ON t.user_id = u.id AND t.status = 'confirmed'
+       WHERE u.id = ? GROUP BY u.id`,
+    )
+    .bind(userId)
+    .first<{ opening: number; income: number; expense: number }>();
+  const o = r ?? { opening: 0, income: 0, expense: 0 };
+  return { ...o, balance: o.opening + o.income - o.expense };
+}
+
+export async function incomeBySource(db: D1Database, userId: number, from: string, to: string) {
+  const r = await db
+    .prepare(
+      `SELECT category, SUM(amount) AS total FROM transactions
+       WHERE user_id = ? AND status = 'confirmed' AND type = 'income' AND occurred_on BETWEEN ? AND ?
+       GROUP BY category ORDER BY total DESC`,
+    )
+    .bind(userId, from, to)
+    .all<{ category: string; total: number }>();
+  return r.results;
+}
+
 export async function ownerUserId(db: D1Database, telegramId: number): Promise<number | null> {
   const r = await db.prepare('SELECT id FROM users WHERE telegram_id = ?').bind(telegramId).first<{ id: number }>();
   return r?.id ?? null;

@@ -15,6 +15,8 @@ Telegram bot cho 1 người dùng. Bot nhận chi tiêu bằng tiếng Việt ho
 | Giao dịch chờ | Giữ lại đến khi người dùng xác nhận. Không tự xóa. Không tính vào báo cáo. |
 | Người dùng | 1 người. Chỉ trả lời `OWNER_TELEGRAM_ID`. Bảng vẫn có `user_id`. |
 | Timezone | Asia/Ho_Chi_Minh (UTC+7). `occurred_on` lưu ngày VN. `created_at` lưu UTC. |
+| Số dư | Số dư ban đầu đặt bằng `/balance 50tr`. Số dư bây giờ = ban đầu + toàn bộ thu − toàn bộ chi (chỉ giao dịch confirmed). |
+| Thu nhập | 3 nguồn: Salary, Freelance, Other income. Báo cáo tách theo nguồn. |
 | Dashboard | 1 trang HTML tại `/d?key=<DASHBOARD_KEY>`. Không đăng nhập. Ai có link thì xem được. |
 
 **Không có:** REST API `/api/*`, đăng nhập, budget, recurring, OCR, multi-user, ORM, framework.
@@ -49,11 +51,11 @@ Secrets (`wrangler secret put`): `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`
 
 ## 3. Database
 
-4 bảng, xem `migrations/0001_init.sql`.
+4 bảng, xem `migrations/`.
 
 | Bảng | Vai trò |
 | --- | --- |
-| `users` | 1 dòng cho chủ bot |
+| `users` | 1 dòng cho chủ bot. `opening_balance` = số tiền có sẵn lúc bắt đầu (migration 0002). |
 | `transactions` | Giao dịch. `status` = `pending` hoặc `confirmed`. `category` NULL khi chờ chọn. |
 | `ai_classifications` | Kết quả Jev: `model`, `predicted`, `confidence`, `probabilities`, `final_category`. AI sai khi `predicted <> final_category`. |
 | `bot_updates` | Chống xử lý trùng `update_id` |
@@ -135,7 +137,7 @@ Số tiền hợp lệ: > 0 và ≤ 10.000.000.000.
 | Health | `health.medicine`, `health.medical` |
 | Learning | `education.courses`, `education.books` |
 | Personal | `personal.haircut`, `personal.gift`, `personal.other` |
-| Income | `income.salary`, `income.freelance`, `income.other` |
+| Income | `income.salary` (lương), `income.freelance` (task freelance, khách trả, dự án), `income.other` (thưởng, hoàn tiền, bán đồ) |
 | Investing | `investment.crypto`, `investment.stocks`, `investment.savings` |
 | Other | `other.uncategorized` |
 
@@ -147,13 +149,15 @@ Danh mục nhóm `income.*` cho loại `income`. Các danh mục khác cho loạ
 | --- | --- |
 | `/start`, `/help` | Hướng dẫn |
 | `/today` | Giao dịch hôm nay, tổng chi |
-| `/month` | Thu, chi, còn lại, chi theo nhóm |
+| `/month` | Thu (tách theo nguồn), chi, còn lại tháng này, số dư bây giờ, chi theo nhóm |
+| `/balance` | Số dư bây giờ, số dư ban đầu, tổng thu, tổng chi |
+| `/balance <số tiền>` | Đặt số dư ban đầu, ví dụ `/balance 50tr` |
 | `/undo` | Giao dịch mới nhất + nút `Delete` |
 | `/dashboard` | Nút mở dashboard |
 
 Báo cáo theo nhóm (`/month`, dashboard): nhóm Food tách theo từng danh mục (Breakfast, Lunch, Dinner, Party & drinks, …). Các nhóm khác gộp.
 
-Dashboard gồm: 4 số (Spent, Income, Saved, Per day), Where it went, Waiting, Last 12 months, Recent. HTML render trên server, không JS. Thiết kế: [canvas](https://claude.ai/artifact/4pgQPnkCzQLPzcceEgq1zq).
+Dashboard gồm: Balance now, 4 số (Spent, Income tách theo nguồn, Saved, Per day), Where it went, Waiting, Last 12 months, Recent. HTML render trên server, không JS. Thiết kế: [canvas](https://claude.ai/artifact/4pgQPnkCzQLPzcceEgq1zq).
 
 ## 8. Vận hành
 

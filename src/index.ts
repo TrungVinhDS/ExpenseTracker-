@@ -53,6 +53,8 @@ Commands:
 /today — today's spending
 /month — this month's report
 /undo — delete the last entry
+/balance — money you have now
+/balance 50tr — set the money you had at the start
 /dashboard — open the dashboard`;
 
 async function handle(update: any, env: Env, origin: string) {
@@ -75,7 +77,10 @@ async function handle(update: any, env: Env, origin: string) {
   if (!text) return;
   const chat = msg.chat.id;
 
-  if (text.startsWith('/')) return onCommand(text.split(/[\s@]/)[0], chat, userId, env, origin);
+  if (text.startsWith('/')) {
+    const [cmd, ...rest] = text.split(/\s+/);
+    return onCommand(cmd.split('@')[0], rest.join(' '), chat, userId, env, origin);
+  }
 
   const today = todayVN();
   const { date, items, ambiguous } = parseMessage(text, today);
@@ -182,7 +187,7 @@ async function onCallback(cq: any, userId: number, env: Env) {
   }
 }
 
-async function onCommand(cmd: string, chat: number, userId: number, env: Env, origin: string) {
+async function onCommand(cmd: string, arg: string, chat: number, userId: number, env: Env, origin: string) {
   const token = env.TELEGRAM_BOT_TOKEN;
   const today = todayVN();
   const ym = today.slice(0, 7);
@@ -204,14 +209,17 @@ async function onCommand(cmd: string, chat: number, userId: number, env: Env, or
       const [from, to] = [`${ym}-01`, `${ym}-31`];
       const t = await db.totals(env.DB, userId, from, to);
       const groups = await db.byGroup(env.DB, userId, from, to);
+      const sources = await db.incomeBySource(env.DB, userId, from, to);
+      const bal = await db.balance(env.DB, userId);
+      const inLines = sources.map((s) => `    ${esc(labelOf(s.category).split(' · ')[1] ?? s.category)}: ${vnd(s.total)}`);
       const lines = groups.map((g) => {
         const pct = t.expense ? Math.round((g.total / t.expense) * 100) : 0;
         return `• ${esc(reportLabel(g.grp))}: ${vnd(g.total)} (${pct}%)`;
       });
       return send(
         token, chat,
-        `<b>${ym.slice(5)}/${ym.slice(0, 4)}</b>\nIn: ${vnd(t.income)}\nOut: ${vnd(t.expense)}\nLeft: <b>${vnd(t.income - t.expense)}</b>` +
-          (lines.length ? `\n\n${lines.join('\n')}` : ''),
+        `<b>${ym.slice(5)}/${ym.slice(0, 4)}</b>\nIn: ${vnd(t.income)}${inLines.length ? '\n' + inLines.join('\n') : ''}\nOut: ${vnd(t.expense)}\nLeft this month: <b>${vnd(t.income - t.expense)}</b>\nBalance now: <b>${vnd(bal.balance)}</b>` +
+          (lines.length ? `\n\n<b>Where it went</b>\n${lines.join('\n')}` : ''),
       );
     }
 
@@ -221,6 +229,22 @@ async function onCommand(cmd: string, chat: number, userId: number, env: Env, or
       return send(token, chat, `Delete the last entry?\n<b>${esc(tx.description)}</b> — ${vnd(tx.amount)}`, [
         [{ text: 'Delete', callback_data: `x:${tx.id}` }],
       ]);
+    }
+
+    case '/balance': {
+      if (arg) {
+        const { items, ambiguous } = parseMessage(arg, today);
+        if (ambiguous.length || items.length !== 1) {
+          return send(token, chat, 'Send one amount, like <code>/balance 50tr</code> or <code>/balance 50.000.000</code>.');
+        }
+        await db.setOpening(env.DB, userId, items[0].amount);
+      }
+      const b = await db.balance(env.DB, userId);
+      return send(
+        token, chat,
+        `${arg ? 'Saved.\n\n' : ''}Balance now: <b>${vnd(b.balance)}</b>\n\nStart: ${vnd(b.opening)}\nAll income: +${vnd(b.income)}\nAll spending: −${vnd(b.expense)}` +
+          (b.opening === 0 && !arg ? '\n\nSet your start money with <code>/balance 50tr</code>.' : ''),
+      );
     }
 
     case '/dashboard':

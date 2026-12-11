@@ -15,3 +15,10 @@ describe.skipIf(!key)('Jev live', () => {
   it('ăn sáng named, late time → breakfast', async () => expect(await pick('ăn sáng bánh mì', 25000, '13:00')).toBe('food.breakfast'), 20000);
   it('trà sữa → coffee', async () => expect(await pick('trà sữa', 35000, '15:00')).toBe('food.coffee'), 20000);
 });
+
+describe.skipIf(!key)('Jev live — income sources', () => {
+  it('lương → salary', async () => expect(await pick('nhận lương tháng 12', 15_000_000, '09:00')).toBe('income.salary'), 20000);
+  it('task freelance → freelance', async () => expect(await pick('nhận tiền task freelance', 2_000_000, '21:00')).toBe('income.freelance'), 20000);
+  it('khách trả → freelance', async () => expect(await pick('khách trả tiền dự án web', 5_000_000, '14:00')).toBe('income.freelance'), 20000);
+  it('thưởng → other income', async () => expect(await pick('thưởng tết', 3_000_000, '10:00')).toBe('income.other'), 20000);
+});

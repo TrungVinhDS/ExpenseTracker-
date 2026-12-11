@@ -45,6 +45,9 @@ export async function renderDashboard(d1: D1Database, userId: number | null, tod
   const groups = userId ? await db.byGroup(d1, userId, from, to) : [];
   const monthRows = userId ? await db.byMonth(d1, userId, `${months[0]}-01`) : [];
   const rows = userId ? await db.recent(d1, userId, 30) : [];
+  const sources = userId ? await db.incomeBySource(d1, userId, from, to) : [];
+  const bal = userId ? await db.balance(d1, userId) : { balance: 0 };
+  const sourceLine = sources.map((s) => `${esc(labelOf(s.category).split(' · ')[1] ?? s.category)} ${vnd(s.total)}`).join('<br>');
 
   const saving = t.income ? Math.round(((t.income - t.expense) / t.income) * 1000) / 10 : null;
   const perDay = Math.round(t.expense / day);
@@ -98,8 +101,9 @@ export async function renderDashboard(d1: D1Database, userId: number | null, tod
 <body><div class="wrap">
 <h1>Spending ${ym.slice(5)}/${ym.slice(0, 4)}</h1>
 <section class="grid" aria-label="Summary">
+<div class="card kpi" style="grid-column:1/-1"><span class="muted">Balance now</span><b class="num" style="font-size:28px">${vnd(bal.balance)}</b></div>
 <div class="card kpi"><span class="muted">Spent</span><b class="num">${vnd(t.expense)}</b></div>
-<div class="card kpi"><span class="muted">Income</span><b class="num">${vnd(t.income)}</b></div>
+<div class="card kpi"><span class="muted">Income</span><b class="num">${vnd(t.income)}</b>${sourceLine ? `<div class="muted num" style="margin-top:4px">${sourceLine}</div>` : ''}</div>
 <div class="card kpi"><span class="muted">Saved</span><b class="num pos">${saving == null ? '—' : String(saving) + '%'}</b></div>
 <div class="card kpi"><span class="muted">Per day</span><b class="num">${vnd(perDay)}</b></div>
 </section>
